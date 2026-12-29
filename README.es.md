@@ -133,8 +133,13 @@ Hacé revisar el diseño por alguien calificado antes de usarlo en una máquina.
 .
 ├── README.md
 ├── README.es.md
+├── LICENSE
 ├── polea_gt2.py
 └── PoleaGT2/
     ├── PoleaGT2.manifest
     └── PoleaGT2.py
 ```
+
+## Licencia
+
+Publicado bajo la [licencia MIT](LICENSE).

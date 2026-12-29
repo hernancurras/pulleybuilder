@@ -141,8 +141,13 @@ Have a qualified person review the design before using it in a machine.
 .
 ├── README.md
 ├── README.es.md
+├── LICENSE
 ├── polea_gt2.py
 └── PoleaGT2/
     ├── PoleaGT2.manifest
     └── PoleaGT2.py
 ```
+
+## License
+
+Released under the [MIT License](LICENSE).
