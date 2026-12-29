@@ -1,9 +1,12 @@
-"""Polea GT2 paramétrica para Autodesk Fusion.
+"""Parametric GT2 pulley for Autodesk Fusion.
 
-Crea un diseño nuevo. Después se modifica con Modificar > Cambiar parámetros:
-dientes, eje_d, ancho_correa, cubo_h, pared_cubo, holgura_eje y holgura_diente.
-Los parámetros que empiezan con c_ son fórmulas: no los edites.
-Si control_pared es menor que 1 mm, el eje es demasiado grande para esos dientes.
+Creates a new design. To modify it, use Modify > Change Parameters:
+  dientes = number of teeth       eje_d = shaft diameter
+  ancho_correa = belt width       cubo_h = hub height
+  pared_cubo = hub wall           holgura_eje = shaft clearance
+  holgura_diente = tooth clearance
+Parameters starting with c_ are formulas: do not edit them.
+If control_pared is less than 1 mm, the shaft is too large for that tooth count.
 """
 import math
 import re
@@ -12,44 +15,44 @@ import traceback
 import adsk.core
 import adsk.fusion
 
-# (nombre, expresión, unidad, comentario). Fusion solo admite sqrt sin unidades,
-# así que las cuentas del diente se hacen sin unidades y al final se pasan a mm.
+# (name, expression, unit, comment). Fusion only accepts unitless sqrt,
+# so the tooth is calculated without units and converted to mm at the end.
 CALCULADOS = [
-    ("c_r", "dientes / PI - 0.254", "", "Radio exterior, sin unidad"),
-    ("c_h", "holgura_diente / 1 mm", "", "Holgura del diente, sin unidad"),
-    ("c_baja", "sqrt(0.445 * 0.445 - 0.4 * 0.4)", "", "Perfil GT2"),
-    ("c_d", "sqrt(c_r * c_r + 0.16)", "", "Perfil GT2"),
-    ("c_s", "((c_r - 0.15) * (c_r - 0.15) - (1.15 + c_h) * (1.15 + c_h) + c_d * c_d) / (2 * c_d)", "", "Perfil GT2"),
-    ("c_t", "sqrt((c_r - 0.15) * (c_r - 0.15) - c_s * c_s)", "", "Perfil GT2"),
-    ("c_fx", "(c_t * c_r - c_s * 0.4) / c_d", "", "Perfil GT2"),
-    ("c_fy", "(c_s * c_r + c_t * 0.4) / c_d", "", "Perfil GT2"),
-    ("c_tx", "c_fx * c_r / (c_r - 0.15) * 1 mm", "mm", "Punta del diente, x"),
-    ("c_ty", "c_fy * c_r / (c_r - 0.15) * 1 mm", "mm", "Punta del diente, y"),
-    ("c_kx", "((c_fx + 0.4) * (1 + c_h) / (1.15 + c_h) - 0.4) * 1 mm", "mm", "Inicio del flanco, x"),
-    ("c_ky", "(c_r + (c_fy - c_r) * (1 + c_h) / (1.15 + c_h)) * 1 mm", "mm", "Inicio del flanco, y"),
-    ("c_jx", "(0.4 / 0.445 * (1 + c_h) - 0.4) * 1 mm", "mm", "Fin del flanco, x"),
-    ("c_jy", "(c_r - c_baja / 0.445 * (1 + c_h)) * 1 mm", "mm", "Fin del flanco, y"),
-    ("c_ytop", "(c_r + 1) * 1 mm", "mm", "Tope del corte"),
-    ("c_rflanco", "(1 + c_h) * 1 mm", "mm", "Radio del flanco"),
-    ("c_rfondo", "(0.555 + c_h) * 1 mm", "mm", "Radio del fondo"),
-    ("c_r_ext", "c_r * 1 mm", "mm", "Radio sobre los dientes"),
-    ("c_agujero", "(eje_d + holgura_eje) / 2", "mm", "Radio del agujero"),
-    ("c_r_guia", "c_r_ext + 0.6 mm", "mm", "Radio de guía de las bridas"),
-    ("c_r_brida", "c_r_ext + 1.8 mm", "mm", "Radio de la brida inferior"),
-    ("c_r_cubo", "c_agujero + pared_cubo", "mm", "Radio del cubo"),
-    ("c_r_alta", "max(c_r_brida; c_r_cubo + 0.5 mm)", "mm", "Radio de la brida superior"),
-    ("c_z_baja", "1.6 mm", "mm", "Inicio de los dientes"),
-    ("c_z_alta", "c_z_baja + ancho_correa + 1 mm", "mm", "Fin de los dientes"),
-    ("c_z_cono", "c_z_alta + c_r_alta - c_r_guia", "mm", "Fin del cono de la brida"),
-    ("c_z_cubo", "c_z_cono + 1 mm", "mm", "Inicio del cubo"),
-    ("c_z_fin", "c_z_cubo + cubo_h", "mm", "Altura total"),
+    ("c_r", "dientes / PI - 0.254", "", "Outside radius, unitless"),
+    ("c_h", "holgura_diente / 1 mm", "", "Tooth clearance, unitless"),
+    ("c_baja", "sqrt(0.445 * 0.445 - 0.4 * 0.4)", "", "GT2 profile"),
+    ("c_d", "sqrt(c_r * c_r + 0.16)", "", "GT2 profile"),
+    ("c_s", "((c_r - 0.15) * (c_r - 0.15) - (1.15 + c_h) * (1.15 + c_h) + c_d * c_d) / (2 * c_d)", "", "GT2 profile"),
+    ("c_t", "sqrt((c_r - 0.15) * (c_r - 0.15) - c_s * c_s)", "", "GT2 profile"),
+    ("c_fx", "(c_t * c_r - c_s * 0.4) / c_d", "", "GT2 profile"),
+    ("c_fy", "(c_s * c_r + c_t * 0.4) / c_d", "", "GT2 profile"),
+    ("c_tx", "c_fx * c_r / (c_r - 0.15) * 1 mm", "mm", "Tooth tip, x"),
+    ("c_ty", "c_fy * c_r / (c_r - 0.15) * 1 mm", "mm", "Tooth tip, y"),
+    ("c_kx", "((c_fx + 0.4) * (1 + c_h) / (1.15 + c_h) - 0.4) * 1 mm", "mm", "Flank start, x"),
+    ("c_ky", "(c_r + (c_fy - c_r) * (1 + c_h) / (1.15 + c_h)) * 1 mm", "mm", "Flank start, y"),
+    ("c_jx", "(0.4 / 0.445 * (1 + c_h) - 0.4) * 1 mm", "mm", "Flank end, x"),
+    ("c_jy", "(c_r - c_baja / 0.445 * (1 + c_h)) * 1 mm", "mm", "Flank end, y"),
+    ("c_ytop", "(c_r + 1) * 1 mm", "mm", "Top of the cut"),
+    ("c_rflanco", "(1 + c_h) * 1 mm", "mm", "Flank radius"),
+    ("c_rfondo", "(0.555 + c_h) * 1 mm", "mm", "Root radius"),
+    ("c_r_ext", "c_r * 1 mm", "mm", "Radius over the teeth"),
+    ("c_agujero", "(eje_d + holgura_eje) / 2", "mm", "Bore radius"),
+    ("c_r_guia", "c_r_ext + 0.6 mm", "mm", "Guide radius of the flanges"),
+    ("c_r_brida", "c_r_ext + 1.8 mm", "mm", "Lower flange radius"),
+    ("c_r_cubo", "c_agujero + pared_cubo", "mm", "Hub radius"),
+    ("c_r_alta", "max(c_r_brida; c_r_cubo + 0.5 mm)", "mm", "Upper flange radius"),
+    ("c_z_baja", "1.6 mm", "mm", "Start of the teeth"),
+    ("c_z_alta", "c_z_baja + ancho_correa + 1 mm", "mm", "End of the teeth"),
+    ("c_z_cono", "c_z_alta + c_r_alta - c_r_guia", "mm", "End of the flange cone"),
+    ("c_z_cubo", "c_z_cono + 1 mm", "mm", "Start of the hub"),
+    ("c_z_fin", "c_z_cubo + cubo_h", "mm", "Total height"),
     ("control_pared", "c_r_ext - 0.75 mm - holgura_diente - c_agujero", "mm",
-     "Pared bajo los dientes: debe ser 1 mm o más"),
+     "Wall under the teeth: must be 1 mm or more"),
 ]
 
 
 def calcular(entradas):
-    """Evalúa CALCULADOS en Python (en mm), para dibujar cada croquis ya en su medida."""
+    """Evaluate CALCULADOS in Python (in mm), so each sketch is drawn at its final size."""
     v = dict(entradas)
     for nombre, expresion, _, _ in CALCULADOS:
         v[nombre] = evaluar(expresion, v)
@@ -62,11 +65,11 @@ def evaluar(expresion, v):
 
 
 def cm(x):
-    return x / 10.0  # la API de Fusion trabaja en cm
+    return x / 10.0  # the Fusion API works in cm
 
 
 class Croquis:
-    """Croquis cuyos puntos quedan acotados al origen con expresiones."""
+    """Sketch whose points are dimensioned to the origin with expressions."""
 
     def __init__(self, comp, plano, nombre, v):
         self.sk = comp.sketches.add(plano)
@@ -77,7 +80,7 @@ class Croquis:
         return self.sk.modelToSketchSpace(adsk.core.Point3D.create(cm(x), cm(y), cm(z)))
 
     def punto(self, modelo, expresiones):
-        """modelo: (x, y, z) en mm. expresiones: por eje, la cota que lo ubica (None = 0)."""
+        """modelo: (x, y, z) in mm. expresiones: the dimension that places it on each axis (None = 0)."""
         p = self.sk.sketchPoints.add(self.espacio(*modelo))
         self.ubicar(p, expresiones)
         return p
@@ -100,9 +103,9 @@ class Croquis:
             texto = adsk.core.Point3D.create(g.x / 2 + 0.1, g.y / 2 + 0.1, 0)
             cota = sk.sketchDimensions.addDistanceDimension(origen, p, orientacion, texto)
             cota.parameter.expression = expresion
-        if True not in fijos:      # sin cota horizontal: alineado en vertical con el origen
+        if True not in fijos:      # no horizontal dimension: vertically aligned with the origin
             sk.geometricConstraints.addVerticalPoints(origen, p)
-        if False not in fijos:     # sin cota vertical: alineado en horizontal con el origen
+        if False not in fijos:     # no vertical dimension: horizontally aligned with the origin
             sk.geometricConstraints.addHorizontalPoints(origen, p)
 
     def linea(self, a, b):
@@ -124,7 +127,7 @@ def punto_medio(p, q, centro, radio):
 
 
 def perfil_cuerpo(comp, v):
-    """Media sección de la polea, en el plano XZ."""
+    """Half section of the pulley, on the XZ plane."""
     vertices = [
         ("c_agujero + 0.4 mm", None),
         ("c_r_brida - 0.3 mm", None),
@@ -142,7 +145,7 @@ def perfil_cuerpo(comp, v):
         ("c_agujero", "c_z_fin - 0.4 mm"),
         ("c_agujero", "0.4 mm"),
     ]
-    c = Croquis(comp, comp.xZConstructionPlane, "Media seccion", v)
+    c = Croquis(comp, comp.xZConstructionPlane, "Half section", v)
     puntos = [c.punto((evaluar(r, v), 0, evaluar(z, v) if z else 0), (r, None, z)) for r, z in vertices]
     for i, p in enumerate(puntos):
         c.linea(p, puntos[(i + 1) % len(puntos)])
@@ -150,8 +153,8 @@ def perfil_cuerpo(comp, v):
 
 
 def perfil_hueco(comp, plano, v):
-    """Un hueco GT2: tres arcos y las dos puntas redondeadas."""
-    c = Croquis(comp, plano, "Hueco GT2", v)
+    """One GT2 groove: three arcs and the two rounded tips."""
+    c = Croquis(comp, plano, "GT2 groove", v)
     z = v["c_z_baja"]
     r, h = v["c_r"], v["c_h"]
 
@@ -196,32 +199,32 @@ def crear(app, entradas):
     texto = adsk.core.ValueInput.createByString
 
     comentarios = {
-        "dientes": ("", "Número de dientes (16 a 1000)"),
-        "eje_d": ("mm", "Diámetro del eje (máximo: 0.637 x dientes - 4.3)"),
-        "ancho_correa": ("mm", "Ancho de la correa"),
-        "cubo_h": ("mm", "Altura del cubo (5 mm o más)"),
-        "pared_cubo": ("mm", "Pared del cubo, largo de rosca M3 (4 mm o más)"),
-        "holgura_eje": ("mm", "Holgura del eje (0 si se mecaniza)"),
-        "holgura_diente": ("mm", "Holgura del diente (0 si se mecaniza)"),
+        "dientes": ("", "Number of teeth (16 to 1000)"),
+        "eje_d": ("mm", "Shaft diameter (maximum: 0.637 x teeth - 4.3)"),
+        "ancho_correa": ("mm", "Belt width"),
+        "cubo_h": ("mm", "Hub height (5 mm or more)"),
+        "pared_cubo": ("mm", "Hub wall, M3 thread length (4 mm or more)"),
+        "holgura_eje": ("mm", "Shaft clearance (0 for machining)"),
+        "holgura_diente": ("mm", "Tooth clearance (0 for machining)"),
     }
     for nombre, (unidad, comentario) in comentarios.items():
         diseno.userParameters.add(nombre, texto(f"{entradas[nombre]:g} {unidad}".strip()), unidad, comentario)
     for nombre, expresion, unidad, comentario in CALCULADOS:
         diseno.userParameters.add(nombre, texto(expresion), unidad, comentario)
 
-    # 1. Cuerpo de revolución con bridas, cubo, agujero y biseles
+    # 1. Revolved body with flanges, hub, bore and chamfers
     seccion = perfil_cuerpo(comp, v)
     giros = comp.features.revolveFeatures
     entrada = giros.createInput(seccion.profiles.item(0), comp.zConstructionAxis,
                                 adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
     entrada.setAngleExtent(False, texto("360 deg"))
     giro = giros.add(entrada)
-    giro.name = "Cuerpo de la polea"
+    giro.name = "Pulley body"
     cuerpo = giro.bodies.item(0)
-    cuerpo.name = "Polea GT2"
+    cuerpo.name = "GT2 pulley"
 
-    # 2. Dos prisioneros M3 a 90 grados, desde el eje hacia afuera
-    for plano, nombre in ((comp.yZConstructionPlane, "Prisionero A"), (comp.xZConstructionPlane, "Prisionero B")):
+    # 2. Two M3 set screws at 90 degrees, from the axis outward
+    for plano, nombre in ((comp.yZConstructionPlane, "Set screw A"), (comp.xZConstructionPlane, "Set screw B")):
         c = Croquis(comp, plano, nombre, v)
         z = v["c_z_fin"] - v["cubo_h"] / 2
         circulo = c.sk.sketchCurves.sketchCircles.addByCenterRadius(c.espacio(0, 0, z), cm(1.25))
@@ -232,14 +235,14 @@ def crear(app, entradas):
         cota.parameter.expression = "2.5 mm"
         cortar(comp, c.sk.profiles.item(0), "c_r_cubo + 1 mm", cuerpo, nombre)
 
-    # 3. Un hueco de diente entre las bridas, repetido según el número de dientes
+    # 3. One tooth groove between the flanges, repeated by the number of teeth
     planos = comp.constructionPlanes
     entrada = planos.createInput()
     entrada.setByOffset(comp.xYConstructionPlane, texto("c_z_baja"))
     plano = planos.add(entrada)
-    plano.name = "Inicio de los dientes"
+    plano.name = "Start of the teeth"
     hueco = perfil_hueco(comp, plano, v)
-    corte = cortar(comp, hueco.profiles.item(0), "c_z_alta - c_z_baja", cuerpo, "Hueco GT2")
+    corte = cortar(comp, hueco.profiles.item(0), "c_z_alta - c_z_baja", cuerpo, "GT2 groove")
 
     elementos = adsk.core.ObjectCollection.create()
     elementos.add(corte)
@@ -249,7 +252,7 @@ def crear(app, entradas):
     entrada.totalAngle = texto("360 deg")
     entrada.isSymmetric = False
     entrada.patternComputeOption = adsk.fusion.PatternComputeOptions.IdenticalPatternCompute
-    patrones.add(entrada).name = "Dientes"
+    patrones.add(entrada).name = "Teeth"
     app.activeViewport.fit()
 
 
@@ -257,23 +260,23 @@ def pedir_medidas(ui):
     valor = "20; 5; 6"
     while True:
         valor, cancelado = ui.inputBox(
-            "Dientes; diámetro del eje (mm); ancho de la correa (mm)", "Polea GT2", valor)
+            "Teeth; shaft diameter (mm); belt width (mm)", "GT2 pulley", valor)
         if cancelado:
             return None
         try:
             partes = [float(x.strip().replace(",", ".")) for x in valor.split(";")]
             dientes, eje, ancho = partes
         except ValueError:
-            ui.messageBox("Escribí tres números separados por punto y coma, por ejemplo: 20; 5; 6")
+            ui.messageBox("Enter three numbers separated by semicolons, for example: 20; 5; 6")
             continue
         if dientes != int(dientes) or not 16 <= dientes <= 1000 or eje <= 0 or ancho <= 0:
-            ui.messageBox("Los dientes deben ser un entero de 16 a 1000, y el eje y el ancho, mayores que 0.")
+            ui.messageBox("Teeth must be a whole number from 16 to 1000, and shaft and width must be greater than 0.")
             continue
         entradas = {"dientes": int(dientes), "eje_d": eje, "ancho_correa": ancho, "cubo_h": 7.0,
                     "pared_cubo": 5.5, "holgura_eje": 0.15, "holgura_diente": 0.05}
         falta = 1 - calcular(entradas)["control_pared"]
         if falta > 1e-9:
-            ui.messageBox(f"Con {int(dientes)} dientes el eje puede medir hasta {eje - 2 * falta:.2f} mm.")
+            ui.messageBox(f"With {int(dientes)} teeth the shaft can be up to {eje - 2 * falta:.2f} mm.")
             continue
         return entradas
 
@@ -286,8 +289,8 @@ def run(context):
         entradas = pedir_medidas(ui)
         if entradas:
             crear(app, entradas)
-            ui.messageBox("Polea creada. Para cambiarla: Modificar > Cambiar parámetros.\n"
-                          "Revisá que control_pared sea de 1 mm o más.")
+            ui.messageBox("Pulley created. To change it: Modify > Change Parameters.\n"
+                          "Make sure control_pared is 1 mm or more.")
     except Exception:
         if ui:
-            ui.messageBox("No se pudo crear la polea:\n" + traceback.format_exc())
+            ui.messageBox("Could not create the pulley:\n" + traceback.format_exc())

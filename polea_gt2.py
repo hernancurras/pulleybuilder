@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Polea GT2 (paso 2 mm) paramétrica -> STEP.
+"""Parametric GT2 pulley (2 mm pitch) -> STEP.
 
-Instalar una sola vez:   pip install cadquery
+Install once:   pip install cadquery
 
-Ejemplos:
-  python polea_gt2.py                                   (20 dientes, eje 5, correa 6)
+Examples:
+  python polea_gt2.py                                   (20 teeth, 5 mm shaft, 6 mm belt)
   python polea_gt2.py --dientes 100 --eje 12 --ancho 9
-  python polea_gt2.py --dientes 20 40 60 --eje 5 8      (genera todas las combinaciones)
-  python polea_gt2.py --holgura-eje 0 --holgura-diente 0   (para mecanizar)
+  python polea_gt2.py --dientes 20 40 60 --eje 5 8      (generates every combination)
+  python polea_gt2.py --holgura-eje 0 --holgura-diente 0   (for machining)
 
-Todas las medidas están en mm.
+All dimensions are in mm.
+
+Option names: dientes = teeth, eje = shaft diameter, ancho = belt width,
+cubo-alto = hub height, cubo-pared = hub wall, holgura = clearance,
+carpeta = output folder.
 """
 import argparse
 import itertools
@@ -17,60 +21,60 @@ import math
 import sys
 from pathlib import Path
 
-# ---------------------------------------------------------------- Perfil GT2
-PASO = 2.0            # distancia entre dientes
-LINEA_PRIMITIVA = 0.254  # de la línea primitiva al diámetro exterior
-PROFUNDIDAD = 0.75    # profundidad del hueco del diente
-CENTRO_FLANCO = 0.4   # centro del arco del flanco, a cada lado del eje del hueco
+# ---------------------------------------------------------------- GT2 profile
+PASO = 2.0            # distance between teeth
+LINEA_PRIMITIVA = 0.254  # from the pitch line to the outside diameter
+PROFUNDIDAD = 0.75    # tooth groove depth
+CENTRO_FLANCO = 0.4   # flank arc center, on each side of the groove's axis
 RADIO_FLANCO = 1.0
 RADIO_FONDO = 0.555
-REDONDEO = 0.15       # redondeo de la punta del diente
+REDONDEO = 0.15       # tooth tip rounding
 
-# ---------------------------------------------------------------- Polea
-PARED_MINIMA = 1.0    # material mínimo entre el agujero y el fondo de los dientes
-BORDE = 1.0           # espesor recto de cada brida
-JUEGO_CORREA = 1.0    # ancho extra entre bridas
-ROSCA_M3 = 2.5        # agujero para roscar M3
+# ---------------------------------------------------------------- Pulley
+PARED_MINIMA = 1.0    # minimum material between the bore and the bottom of the teeth
+BORDE = 1.0           # straight thickness of each flange
+JUEGO_CORREA = 1.0    # extra width between flanges
+ROSCA_M3 = 2.5        # hole to be tapped M3
 BISEL_EJE = 0.4
 BISEL_BASE = 0.3
 
 
 def eje_maximo(dientes, holgura_eje=0.15, holgura_diente=0.05):
-    """Mayor diámetro de eje que deja PARED_MINIMA bajo los dientes."""
+    """Largest shaft diameter that leaves PARED_MINIMA under the teeth."""
     r_ext = dientes * PASO / math.pi / 2 - LINEA_PRIMITIVA
     return 2 * (r_ext - PROFUNDIDAD - holgura_diente - PARED_MINIMA) - holgura_eje
 
 
 def validar(dientes, eje, ancho, cubo_alto, cubo_pared, holgura_eje, holgura_diente):
     if not 16 <= dientes <= 1000:
-        raise ValueError("los dientes deben estar entre 16 y 1000")
+        raise ValueError("the number of teeth must be between 16 and 1000")
     if eje <= 0 or ancho <= 0:
-        raise ValueError("el eje y el ancho deben ser mayores que 0")
+        raise ValueError("shaft diameter and belt width must be greater than 0")
     if cubo_alto < 5 or cubo_pared < 4:
-        raise ValueError("el cubo necesita al menos 5 mm de alto y 4 mm de pared para los prisioneros")
+        raise ValueError("the hub needs a height of at least 5 mm and a wall of at least 4 mm for the set screws")
     if not 0 <= holgura_eje <= 0.4 or not 0 <= holgura_diente <= 0.15:
-        raise ValueError("holgura del eje: 0 a 0.4 mm; holgura del diente: 0 a 0.15 mm")
+        raise ValueError("shaft clearance: 0 to 0.4 mm; tooth clearance: 0 to 0.15 mm")
     maximo = eje_maximo(dientes, holgura_eje, holgura_diente)
     if eje > maximo:
-        raise ValueError(f"con {dientes} dientes el eje puede medir hasta {maximo:.2f} mm "
-                         f"(pediste {eje:g}); achicá el eje o agregá dientes")
+        raise ValueError(f"with {dientes} teeth the shaft can be up to {maximo:.2f} mm "
+                         f"(you asked for {eje:g}); reduce the shaft or add teeth")
 
 
 def contorno_dentado(cq, dientes, h):
-    """Contorno cerrado de la corona: tres arcos por hueco y puntas redondeadas."""
+    """Closed outline of the toothed ring: three arcs per groove and rounded tips."""
     V = cq.Vector
     r = dientes * PASO / math.pi / 2 - LINEA_PRIMITIVA
     c, a, f = CENTRO_FLANCO, RADIO_FLANCO + h, REDONDEO
-    salto = RADIO_FLANCO - RADIO_FONDO                # distancia entre centros de los arcos
+    salto = RADIO_FLANCO - RADIO_FONDO                # distance between arc centers
     baja = math.sqrt(salto ** 2 - c ** 2)
-    jx, jy = c / salto * a - c, r - baja / salto * a  # unión flanco-fondo
-    # Centro del redondeo: tangente por dentro al exterior y por fuera al flanco
+    jx, jy = c / salto * a - c, r - baja / salto * a  # flank-root junction
+    # Rounding center: tangent to the outside circle from inside and to the flank from outside
     d = math.hypot(r, c)
     s = ((r - f) ** 2 - (a + f) ** 2 + d ** 2) / (2 * d)
     t = math.sqrt((r - f) ** 2 - s ** 2)
     fx, fy = (t * r - s * c) / d, (s * r + t * c) / d
-    tx, ty = fx * r / (r - f), fy * r / (r - f)               # redondeo-exterior
-    kx, ky = -c + (fx + c) * a / (a + f), r + (fy - r) * a / (a + f)  # redondeo-flanco
+    tx, ty = fx * r / (r - f), fy * r / (r - f)               # rounding-outside
+    kx, ky = -c + (fx + c) * a / (a + f), r + (fy - r) * a / (a + f)  # rounding-flank
 
     def medio(p, q, centro, radio):
         mx, my = (p[0] + q[0]) / 2 - centro[0], (p[1] + q[1]) / 2 - centro[1]
@@ -105,7 +109,7 @@ def contorno_dentado(cq, dientes, h):
 
 def polea(dientes=20, eje=5.0, ancho=6.0, cubo_alto=7.0, cubo_pared=5.5,
           holgura_eje=0.15, holgura_diente=0.05):
-    """Devuelve la polea como sólido de CadQuery."""
+    """Return the pulley as a CadQuery solid."""
     validar(dientes, eje, ancho, cubo_alto, cubo_pared, holgura_eje, holgura_diente)
     import cadquery as cq
 
@@ -122,7 +126,7 @@ def polea(dientes=20, eje=5.0, ancho=6.0, cubo_alto=7.0, cubo_pared=5.5,
     def girado(puntos):
         return cq.Workplane("XZ").polyline(puntos).close().revolve(360, (0, 0, 0), (0, 1, 0)).val()
 
-    # Brida inferior; brida superior a 45 grados (sin soportes) con el cubo
+    # Lower flange; upper flange at 45 degrees (no supports) with the hub
     abajo = girado([(b + BISEL_EJE, 0), (r_brida - BISEL_BASE, 0), (r_brida, BISEL_BASE),
                     (r_brida, BORDE), (r_guia, z_baja), (b, z_baja), (b, BISEL_EJE)])
     arriba = girado([(b, z_alta), (r_guia, z_alta), (r_alta, z_alta + r_alta - r_guia),
@@ -133,27 +137,27 @@ def polea(dientes=20, eje=5.0, ancho=6.0, cubo_alto=7.0, cubo_pared=5.5,
     corona = corona.translate(cq.Vector(0, 0, z_baja))
     pieza = abajo.fuse(corona, arriba)
 
-    # Dos prisioneros M3 a 90 grados, desde el eje hacia afuera
+    # Two M3 set screws at 90 degrees, from the axis outward
     z = z_fin - cubo_alto / 2
     for direccion in (cq.Vector(1, 0, 0), cq.Vector(0, 1, 0)):
         pieza = pieza.cut(cq.Solid.makeCylinder(ROSCA_M3 / 2, r_cubo + 1, cq.Vector(0, 0, z), direccion))
 
     solidos = pieza.Solids()
     if len(solidos) != 1 or not solidos[0].isValid():
-        raise RuntimeError("la geometría no dio un único sólido válido")
+        raise RuntimeError("the geometry did not produce a single valid solid")
     return solidos[0]
 
 
 def main():
-    p = argparse.ArgumentParser(description="Genera poleas GT2 en STEP (medidas en mm).")
-    p.add_argument("--dientes", type=int, nargs="+", default=[20], help="16 a 1000; uno o varios")
-    p.add_argument("--eje", type=float, nargs="+", default=[5.0], help="diámetro del eje; uno o varios")
-    p.add_argument("--ancho", type=float, nargs="+", default=[6.0], help="ancho de la correa; uno o varios")
-    p.add_argument("--cubo-alto", type=float, default=7.0)
-    p.add_argument("--cubo-pared", type=float, default=5.5, help="largo de rosca de los prisioneros")
-    p.add_argument("--holgura-eje", type=float, default=0.15, help="0 si se mecaniza")
-    p.add_argument("--holgura-diente", type=float, default=0.05, help="0 si se mecaniza")
-    p.add_argument("--carpeta", type=Path, default=Path("."), help="dónde guardar los STEP")
+    p = argparse.ArgumentParser(description="Generate GT2 pulleys as STEP files (dimensions in mm).")
+    p.add_argument("--dientes", type=int, nargs="+", default=[20], help="number of teeth, 16 to 1000; one or more")
+    p.add_argument("--eje", type=float, nargs="+", default=[5.0], help="shaft diameter; one or more")
+    p.add_argument("--ancho", type=float, nargs="+", default=[6.0], help="belt width; one or more")
+    p.add_argument("--cubo-alto", type=float, default=7.0, help="hub height")
+    p.add_argument("--cubo-pared", type=float, default=5.5, help="hub wall: thread length for the set screws")
+    p.add_argument("--holgura-eje", type=float, default=0.15, help="shaft clearance; 0 for machining")
+    p.add_argument("--holgura-diente", type=float, default=0.05, help="tooth clearance; 0 for machining")
+    p.add_argument("--carpeta", type=Path, default=Path("."), help="where to save the STEP files")
     a = p.parse_args()
     a.carpeta.mkdir(parents=True, exist_ok=True)
 
@@ -162,12 +166,12 @@ def main():
         try:
             pieza = polea(n, eje, ancho, a.cubo_alto, a.cubo_pared, a.holgura_eje, a.holgura_diente)
         except (ValueError, RuntimeError) as error:
-            print(f"NO GENERADA  {n} dientes, eje {eje:g}, ancho {ancho:g}: {error}")
+            print(f"NOT GENERATED  {n} teeth, shaft {eje:g}, width {ancho:g}: {error}")
             fallas += 1
             continue
         archivo = a.carpeta / f"polea-gt2-{n}d-eje{eje:g}-ancho{ancho:g}.step"
         pieza.exportStep(str(archivo))
-        print(f"OK           {archivo}")
+        print(f"OK             {archivo}")
     return 1 if fallas else 0
 
 

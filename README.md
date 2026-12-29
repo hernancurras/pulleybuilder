@@ -1,136 +1,148 @@
-# Polea GT2 paramétrica
+# Parametric GT2 Pulley
 
-**Español** | [English](README.en.md)
+**English** | [Español](README.es.md)
 
-Generador de poleas dentadas para correas GT2 de 2 mm de paso. Definís el número de dientes, el diámetro del eje y el ancho de la correa, y obtenés un modelo sólido listo para exportar a STEP.
+Generator for timing pulleys that fit GT2 belts with a 2 mm pitch. Set the number of teeth, the shaft diameter and the belt width, and get a solid model ready to export to STEP.
 
-Hay dos versiones con los mismos parámetros:
+There are two versions with the same parameters:
 
-| Versión | Archivo | Para qué sirve |
+| Version | File | Use it to |
 |---|---|---|
-| **Python (CadQuery)** | `polea_gt2.py` | Generar archivos STEP desde la terminal, de a uno o en lote |
-| **Autodesk Fusion** | `PoleaGT2/` | Crear un modelo editable con la tabla de parámetros de Fusion |
+| **Python (CadQuery)** | `polea_gt2.py` | Generate STEP files from the terminal, one at a time or in batches |
+| **Autodesk Fusion** | `PoleaGT2/` | Create an editable model driven by Fusion's parameter table |
 
-## Características
+> Option and parameter names are in Spanish. The tables below explain each one.
 
-- De 16 a 1000 dientes
-- Bridas a ambos lados, con la superior a 45° para imprimir sin soportes
-- Cubo con dos agujeros de 2,5 mm a 90°, para roscar M3 y colocar prisioneros
-- Holguras ajustables para impresión 3D o mecanizado
-- Control del diámetro máximo del eje según el número de dientes
+## Features
 
-## Versión Python
+- 16 to 1000 teeth
+- Flanges on both sides, with the upper one at 45° so it prints without supports
+- Hub with two 2.5 mm holes at 90°, to be tapped M3 for set screws
+- Adjustable clearances for 3D printing or machining
+- Maximum shaft diameter check based on the number of teeth
 
-### Instalación
+## Python version
+
+### Installation
 
 ```bash
 pip install cadquery
 ```
 
-### Uso
+### Usage
 
 ```bash
-# Polea por defecto: 20 dientes, eje de 5 mm, correa de 6 mm
+# Default pulley: 20 teeth, 5 mm shaft, 6 mm belt
 python polea_gt2.py
 
-# Medidas propias
+# Custom sizes
 python polea_gt2.py --dientes 100 --eje 12 --ancho 9
 
-# Varias medidas: genera un STEP por cada combinación
-python polea_gt2.py --dientes 20 40 60 --eje 5 8 --carpeta salida
+# Several sizes: generates one STEP file per combination
+python polea_gt2.py --dientes 20 40 60 --eje 5 8 --carpeta output
 
-# Medidas exactas, sin holguras, para mecanizar
+# Exact dimensions with no clearances, for machining
 python polea_gt2.py --dientes 40 --eje 8 --holgura-eje 0 --holgura-diente 0
 ```
 
-Los archivos se guardan con nombres como `polea-gt2-20d-eje5-ancho6.step`.
+Files are saved with names like `polea-gt2-20d-eje5-ancho6.step` (20 teeth, 5 mm shaft, 6 mm belt).
 
-### Opciones
+### Options
 
-Todas las medidas están en milímetros.
+All dimensions are in millimeters.
 
-| Opción | Por defecto | Descripción |
+| Option | Default | Description |
 |---|---|---|
-| `--dientes` | `20` | Número de dientes, de 16 a 1000. Acepta varios valores |
-| `--eje` | `5` | Diámetro del eje. Acepta varios valores |
-| `--ancho` | `6` | Ancho de la correa. Acepta varios valores |
-| `--cubo-alto` | `7` | Altura del cubo (mínimo 5) |
-| `--cubo-pared` | `5.5` | Pared del cubo, que es el largo de rosca de los prisioneros (mínimo 4) |
-| `--holgura-eje` | `0.15` | Se suma al diámetro del eje (0 a 0.4) |
-| `--holgura-diente` | `0.05` | Se suma a cada lado del hueco del diente (0 a 0.15) |
-| `--carpeta` | actual | Carpeta donde se guardan los STEP |
+| `--dientes` | `20` | Number of teeth, 16 to 1000. Accepts several values |
+| `--eje` | `5` | Shaft diameter. Accepts several values |
+| `--ancho` | `6` | Belt width. Accepts several values |
+| `--cubo-alto` | `7` | Hub height (minimum 5) |
+| `--cubo-pared` | `5.5` | Hub wall, which is the thread length for the set screws (minimum 4) |
+| `--holgura-eje` | `0.15` | Added to the shaft diameter (0 to 0.4) |
+| `--holgura-diente` | `0.05` | Added to each side of the tooth groove (0 to 0.15) |
+| `--carpeta` | current | Folder where the STEP files are saved |
 
-### Uso desde otro script
+### Use from another script
 
 ```python
 from polea_gt2 import polea
 
-pieza = polea(dientes=60, eje=8, ancho=9)
-pieza.exportStep("mi-polea.step")
+part = polea(dientes=60, eje=8, ancho=9)
+part.exportStep("my-pulley.step")
 ```
 
-## Versión Fusion
+## Fusion version
 
-> **Experimental:** la geometría se verificó con una simulación de la API, pero el script todavía no se probó dentro de Fusion.
+> **Experimental:** the geometry was checked against a simulation of the API, but the script has not yet been tested inside Fusion.
 
-1. Descargá la carpeta `PoleaGT2` completa, sin cambiarle el nombre.
-2. En Fusion, abrí **Utilities > Add-Ins > Scripts and Add-Ins**.
-3. Tocá **+**, elegí la carpeta y después **Run**.
-4. Escribí dientes, eje y ancho separados por punto y coma, por ejemplo `20; 5; 6`.
-5. Para modificar la polea, usá **Modify > Change Parameters**.
+1. Download the whole `PoleaGT2` folder and keep its name unchanged.
+2. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins**.
+3. Click **+**, select the folder, then click **Run**.
+4. Enter teeth, shaft diameter and belt width separated by semicolons, for example `20; 5; 6`.
+5. To modify the pulley, use **Modify > Change Parameters**.
 
-Parámetros editables: `dientes`, `eje_d`, `ancho_correa`, `cubo_h`, `pared_cubo`, `holgura_eje` y `holgura_diente`. Los que empiezan con `c_` son fórmulas internas y no hay que editarlos.
-
-El límite del eje solo se controla al crear la polea. Si después cambiás los parámetros, comprobá que `control_pared` sea de 1 mm o más.
-
-## Diámetro máximo del eje
-
-Siempre debe quedar al menos 1 mm de material entre el agujero y el fondo de los dientes. Con las holguras por defecto:
-
-```
-eje máximo ≈ 0,637 × dientes − 4,3 mm
-```
-
-| Dientes | Diámetro sobre los dientes | Eje máximo aprox. |
-|---|---|---|
-| 16 | 9,7 mm | 5,9 mm |
-| 20 | 12,2 mm | 8,4 mm |
-| 60 | 37,7 mm | 33,9 mm |
-| 100 | 63,2 mm | 59,4 mm |
-| 200 | 126,8 mm | 123 mm |
-| 1000 | 636,1 mm | 632 mm |
-
-La versión Python no genera la pieza si el eje supera ese máximo, e informa cuál es el límite.
-
-## Perfil del diente
-
-| Medida | Valor |
+| Parameter | Description |
 |---|---|
-| Paso | 2 mm |
-| Línea primitiva sobre el diámetro exterior | 0,254 mm |
-| Profundidad del hueco | 0,75 mm |
-| Radio del flanco | 1 mm |
-| Radio del fondo | 0,555 mm |
-| Redondeo de la punta | 0,15 mm |
+| `dientes` | Number of teeth |
+| `eje_d` | Shaft diameter |
+| `ancho_correa` | Belt width |
+| `cubo_h` | Hub height |
+| `pared_cubo` | Hub wall |
+| `holgura_eje` | Shaft clearance |
+| `holgura_diente` | Tooth clearance |
 
-El diámetro sobre los dientes es `dientes × 2 / π − 0,508` mm.
+Parameters starting with `c_` are internal formulas and should not be edited.
 
-## Limitaciones
+The shaft limit is only checked when the pulley is created. If you change the parameters later, make sure `control_pared` (the wall under the teeth) is 1 mm or more.
 
-- El perfil usa medidas habituales de GT2 y **no se cotejó con la hoja de un fabricante**. Probá una polea con tu correa antes de fabricar varias.
-- No se ensayó la resistencia de la rosca M3 en plástico ni la de la polea bajo carga.
-- La fijación es siempre con dos prisioneros M3. Puede no alcanzar para ejes grandes o cargas altas.
-- Con cientos de dientes, la generación es más lenta: 1000 dientes pueden llevar un minuto o más.
-- El STEP exportado tiene geometría fija. Para otra medida hay que generarlo de nuevo.
+## Maximum shaft diameter
 
-Hacé revisar el diseño por alguien calificado antes de usarlo en una máquina.
+At least 1 mm of material must remain between the bore and the bottom of the teeth. With the default clearances:
 
-## Estructura del repositorio
+```
+maximum shaft ≈ 0.637 × teeth − 4.3 mm
+```
+
+| Teeth | Diameter over the teeth | Approx. maximum shaft |
+|---|---|---|
+| 16 | 9.7 mm | 5.9 mm |
+| 20 | 12.2 mm | 8.4 mm |
+| 60 | 37.7 mm | 33.9 mm |
+| 100 | 63.2 mm | 59.4 mm |
+| 200 | 126.8 mm | 123 mm |
+| 1000 | 636.1 mm | 632 mm |
+
+The Python version does not generate the part if the shaft exceeds this maximum, and reports the limit.
+
+## Tooth profile
+
+| Dimension | Value |
+|---|---|
+| Pitch | 2 mm |
+| Pitch line offset from the outside diameter | 0.254 mm |
+| Groove depth | 0.75 mm |
+| Flank radius | 1 mm |
+| Root radius | 0.555 mm |
+| Tip rounding | 0.15 mm |
+
+The diameter over the teeth is `teeth × 2 / π − 0.508` mm.
+
+## Limitations
+
+- The profile uses common GT2 dimensions and **has not been checked against a manufacturer's data sheet**. Test one pulley with your belt before making several.
+- The strength of the M3 thread in plastic and of the pulley under load has not been tested.
+- The pulley is always fastened with two M3 set screws, which may not be enough for large shafts or high loads.
+- Generation is slower with hundreds of teeth: 1000 teeth can take a minute or more.
+- The exported STEP file has fixed geometry. Generate it again for a different size.
+
+Have a qualified person review the design before using it in a machine.
+
+## Repository structure
 
 ```
 .
 ├── README.md
-├── README.en.md
+├── README.es.md
 ├── polea_gt2.py
 └── PoleaGT2/
     ├── PoleaGT2.manifest

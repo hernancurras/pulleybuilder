@@ -1,0 +1,140 @@
+# Polea GT2 paramétrica
+
+[English](README.md) | **Español**
+
+Generador de poleas dentadas para correas GT2 de 2 mm de paso. Definís el número de dientes, el diámetro del eje y el ancho de la correa, y obtenés un modelo sólido listo para exportar a STEP.
+
+Hay dos versiones con los mismos parámetros:
+
+| Versión | Archivo | Para qué sirve |
+|---|---|---|
+| **Python (CadQuery)** | `polea_gt2.py` | Generar archivos STEP desde la terminal, de a uno o en lote |
+| **Autodesk Fusion** | `PoleaGT2/` | Crear un modelo editable con la tabla de parámetros de Fusion |
+
+> La ayuda y los mensajes de los scripts están en inglés.
+
+## Características
+
+- De 16 a 1000 dientes
+- Bridas a ambos lados, con la superior a 45° para imprimir sin soportes
+- Cubo con dos agujeros de 2,5 mm a 90°, para roscar M3 y colocar prisioneros
+- Holguras ajustables para impresión 3D o mecanizado
+- Control del diámetro máximo del eje según el número de dientes
+
+## Versión Python
+
+### Instalación
+
+```bash
+pip install cadquery
+```
+
+### Uso
+
+```bash
+# Polea por defecto: 20 dientes, eje de 5 mm, correa de 6 mm
+python polea_gt2.py
+
+# Medidas propias
+python polea_gt2.py --dientes 100 --eje 12 --ancho 9
+
+# Varias medidas: genera un STEP por cada combinación
+python polea_gt2.py --dientes 20 40 60 --eje 5 8 --carpeta salida
+
+# Medidas exactas, sin holguras, para mecanizar
+python polea_gt2.py --dientes 40 --eje 8 --holgura-eje 0 --holgura-diente 0
+```
+
+Los archivos se guardan con nombres como `polea-gt2-20d-eje5-ancho6.step`.
+
+### Opciones
+
+Todas las medidas están en milímetros.
+
+| Opción | Por defecto | Descripción |
+|---|---|---|
+| `--dientes` | `20` | Número de dientes, de 16 a 1000. Acepta varios valores |
+| `--eje` | `5` | Diámetro del eje. Acepta varios valores |
+| `--ancho` | `6` | Ancho de la correa. Acepta varios valores |
+| `--cubo-alto` | `7` | Altura del cubo (mínimo 5) |
+| `--cubo-pared` | `5.5` | Pared del cubo, que es el largo de rosca de los prisioneros (mínimo 4) |
+| `--holgura-eje` | `0.15` | Se suma al diámetro del eje (0 a 0.4) |
+| `--holgura-diente` | `0.05` | Se suma a cada lado del hueco del diente (0 a 0.15) |
+| `--carpeta` | actual | Carpeta donde se guardan los STEP |
+
+### Uso desde otro script
+
+```python
+from polea_gt2 import polea
+
+pieza = polea(dientes=60, eje=8, ancho=9)
+pieza.exportStep("mi-polea.step")
+```
+
+## Versión Fusion
+
+> **Experimental:** la geometría se verificó con una simulación de la API, pero el script todavía no se probó dentro de Fusion.
+
+1. Descargá la carpeta `PoleaGT2` completa, sin cambiarle el nombre.
+2. En Fusion, abrí **Utilities > Add-Ins > Scripts and Add-Ins**.
+3. Tocá **+**, elegí la carpeta y después **Run**.
+4. Escribí dientes, eje y ancho separados por punto y coma, por ejemplo `20; 5; 6`.
+5. Para modificar la polea, usá **Modify > Change Parameters**.
+
+Parámetros editables: `dientes`, `eje_d`, `ancho_correa`, `cubo_h`, `pared_cubo`, `holgura_eje` y `holgura_diente`. Los que empiezan con `c_` son fórmulas internas y no hay que editarlos.
+
+El límite del eje solo se controla al crear la polea. Si después cambiás los parámetros, comprobá que `control_pared` sea de 1 mm o más.
+
+## Diámetro máximo del eje
+
+Siempre debe quedar al menos 1 mm de material entre el agujero y el fondo de los dientes. Con las holguras por defecto:
+
+```
+eje máximo ≈ 0,637 × dientes − 4,3 mm
+```
+
+| Dientes | Diámetro sobre los dientes | Eje máximo aprox. |
+|---|---|---|
+| 16 | 9,7 mm | 5,9 mm |
+| 20 | 12,2 mm | 8,4 mm |
+| 60 | 37,7 mm | 33,9 mm |
+| 100 | 63,2 mm | 59,4 mm |
+| 200 | 126,8 mm | 123 mm |
+| 1000 | 636,1 mm | 632 mm |
+
+La versión Python no genera la pieza si el eje supera ese máximo, e informa cuál es el límite.
+
+## Perfil del diente
+
+| Medida | Valor |
+|---|---|
+| Paso | 2 mm |
+| Línea primitiva sobre el diámetro exterior | 0,254 mm |
+| Profundidad del hueco | 0,75 mm |
+| Radio del flanco | 1 mm |
+| Radio del fondo | 0,555 mm |
+| Redondeo de la punta | 0,15 mm |
+
+El diámetro sobre los dientes es `dientes × 2 / π − 0,508` mm.
+
+## Limitaciones
+
+- El perfil usa medidas habituales de GT2 y **no se cotejó con la hoja de un fabricante**. Probá una polea con tu correa antes de fabricar varias.
+- No se ensayó la resistencia de la rosca M3 en plástico ni la de la polea bajo carga.
+- La fijación es siempre con dos prisioneros M3. Puede no alcanzar para ejes grandes o cargas altas.
+- Con cientos de dientes, la generación es más lenta: 1000 dientes pueden llevar un minuto o más.
+- El STEP exportado tiene geometría fija. Para otra medida hay que generarlo de nuevo.
+
+Hacé revisar el diseño por alguien calificado antes de usarlo en una máquina.
+
+## Estructura del repositorio
+
+```
+.
+├── README.md
+├── README.es.md
+├── polea_gt2.py
+└── PoleaGT2/
+    ├── PoleaGT2.manifest
+    └── PoleaGT2.py
+```

@@ -3,7 +3,7 @@
 	"type": "script",
 	"author": "",
 	"description": {
-		"": "Crea una polea GT2 con dientes, eje y ancho de correa editables en la tabla de parametros"
+		"": "Creates a GT2 pulley with teeth, shaft and belt width editable in the parameter table"
 	},
 	"supportedOS": "windows|mac",
 	"editEnabled": true
