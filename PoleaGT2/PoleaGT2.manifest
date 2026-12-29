@@ -1,0 +1,10 @@
+{
+	"autodeskProduct": "Fusion360",
+	"type": "script",
+	"author": "",
+	"description": {
+		"": "Crea una polea GT2 con dientes, eje y ancho de correa editables en la tabla de parametros"
+	},
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}
