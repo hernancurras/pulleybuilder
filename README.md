@@ -71,7 +71,7 @@ part.exportStep("my-pulley.step")
 
 ## Fusion version
 
-> **Experimental:** an earlier version failed in Fusion with "Sketch geometry is over constrained". This version fixes that and was checked against a simulation of the API, but it has not yet been confirmed inside Fusion. When it finishes, it briefly changes the sizes, checks that the model follows and reports anything that did not (up to 200 teeth). If it fails, please open an issue with the message it shows.
+When it finishes, the script briefly changes the sizes, checks that the model follows and reports anything that did not (up to 200 teeth).
 
 1. Download the whole `PoleaGT2` folder and keep its name unchanged.
 2. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins**.

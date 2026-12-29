@@ -73,7 +73,7 @@ pieza.exportStep("mi-polea.step")
 
 ## Versión Fusion
 
-> **Experimental:** una versión anterior fallaba en Fusion con "Sketch geometry is over constrained". Esta versión lo corrige y se verificó con una simulación de la API, pero todavía falta confirmarla dentro de Fusion. Al terminar, cambia un momento las medidas, comprueba que el modelo las siga y avisa si algo no respondió (hasta 200 dientes). Si falla, abrí un issue con el mensaje que muestra.
+Al terminar, el script cambia un momento las medidas, comprueba que el modelo las siga y avisa si algo no respondió (hasta 200 dientes).
 
 1. Descargá la carpeta `PoleaGT2` completa, sin cambiarle el nombre.
 2. En Fusion, abrí **Utilities > Add-Ins > Scripts and Add-Ins**.
