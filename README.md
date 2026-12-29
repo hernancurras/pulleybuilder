@@ -11,8 +11,6 @@ There are two versions with the same parameters:
 | **Python (CadQuery)** | `polea_gt2.py` | Generate STEP files from the terminal, one at a time or in batches |
 | **Autodesk Fusion** | `PoleaGT2/` | Create an editable model driven by Fusion's parameter table |
 
-> Option and parameter names are in Spanish. The tables below explain each one.
-
 ## Features
 
 - 16 to 1000 teeth
@@ -36,16 +34,16 @@ pip install cadquery
 python polea_gt2.py
 
 # Custom sizes
-python polea_gt2.py --dientes 100 --eje 12 --ancho 9
+python polea_gt2.py --teeth 100 --shaft 12 --belt-width 9
 
 # Several sizes: generates one STEP file per combination
-python polea_gt2.py --dientes 20 40 60 --eje 5 8 --carpeta output
+python polea_gt2.py --teeth 20 40 60 --shaft 5 8 --output-dir output
 
 # Exact dimensions with no clearances, for machining
-python polea_gt2.py --dientes 40 --eje 8 --holgura-eje 0 --holgura-diente 0
+python polea_gt2.py --teeth 40 --shaft 8 --shaft-clearance 0 --tooth-clearance 0
 ```
 
-Files are saved with names like `polea-gt2-20d-eje5-ancho6.step` (20 teeth, 5 mm shaft, 6 mm belt).
+Files are saved with names like `pulley-gt2-20t-shaft5-belt6.step` (20 teeth, 5 mm shaft, 6 mm belt).
 
 ### Options
 
@@ -53,21 +51,21 @@ All dimensions are in millimeters.
 
 | Option | Default | Description |
 |---|---|---|
-| `--dientes` | `20` | Number of teeth, 16 to 1000. Accepts several values |
-| `--eje` | `5` | Shaft diameter. Accepts several values |
-| `--ancho` | `6` | Belt width. Accepts several values |
-| `--cubo-alto` | `7` | Hub height (minimum 5) |
-| `--cubo-pared` | `5.5` | Hub wall, which is the thread length for the set screws (minimum 4) |
-| `--holgura-eje` | `0.15` | Added to the shaft diameter (0 to 0.4) |
-| `--holgura-diente` | `0.05` | Added to each side of the tooth groove (0 to 0.15) |
-| `--carpeta` | current | Folder where the STEP files are saved |
+| `--teeth` | `20` | Number of teeth, 16 to 1000. Accepts several values |
+| `--shaft` | `5` | Shaft diameter. Accepts several values |
+| `--belt-width` | `6` | Belt width. Accepts several values |
+| `--hub-height` | `7` | Hub height (minimum 5) |
+| `--hub-wall` | `5.5` | Hub wall, which is the thread length for the set screws (minimum 4) |
+| `--shaft-clearance` | `0.15` | Added to the shaft diameter (0 to 0.4) |
+| `--tooth-clearance` | `0.05` | Added to each side of the tooth groove (0 to 0.15) |
+| `--output-dir` | current | Folder where the STEP files are saved |
 
 ### Use from another script
 
 ```python
-from polea_gt2 import polea
+from polea_gt2 import pulley
 
-part = polea(dientes=60, eje=8, ancho=9)
+part = pulley(teeth=60, shaft=8, belt_width=9)
 part.exportStep("my-pulley.step")
 ```
 
@@ -83,17 +81,17 @@ part.exportStep("my-pulley.step")
 
 | Parameter | Description |
 |---|---|
-| `dientes` | Number of teeth |
-| `eje_d` | Shaft diameter |
-| `ancho_correa` | Belt width |
-| `cubo_h` | Hub height |
-| `pared_cubo` | Hub wall |
-| `holgura_eje` | Shaft clearance |
-| `holgura_diente` | Tooth clearance |
+| `teeth` | Number of teeth |
+| `shaft_d` | Shaft diameter |
+| `belt_width` | Belt width |
+| `hub_height` | Hub height |
+| `hub_wall` | Hub wall |
+| `shaft_clearance` | Shaft clearance |
+| `tooth_clearance` | Tooth clearance |
 
 Parameters starting with `c_` are internal formulas and should not be edited.
 
-The shaft limit is only checked when the pulley is created. If you change the parameters later, make sure `control_pared` (the wall under the teeth) is 1 mm or more.
+The shaft limit is only checked when the pulley is created. If you change the parameters later, make sure `wall_check` (the wall under the teeth) is 1 mm or more.
 
 ## Maximum shaft diameter
 

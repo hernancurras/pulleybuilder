@@ -1,12 +1,10 @@
 """Parametric GT2 pulley for Autodesk Fusion.
 
 Creates a new design. To modify it, use Modify > Change Parameters:
-  dientes = number of teeth       eje_d = shaft diameter
-  ancho_correa = belt width       cubo_h = hub height
-  pared_cubo = hub wall           holgura_eje = shaft clearance
-  holgura_diente = tooth clearance
+  teeth, shaft_d (diameter), belt_width, hub_height, hub_wall,
+  shaft_clearance and tooth_clearance.
 Parameters starting with c_ are formulas: do not edit them.
-If control_pared is less than 1 mm, the shaft is too large for that tooth count.
+If wall_check is less than 1 mm, the shaft is too large for that tooth count.
 """
 import math
 import re
@@ -17,10 +15,10 @@ import adsk.fusion
 
 # (name, expression, unit, comment). Fusion only accepts unitless sqrt,
 # so the tooth is calculated without units and converted to mm at the end.
-CALCULADOS = [
-    ("c_r", "dientes / PI - 0.254", "", "Outside radius, unitless"),
-    ("c_h", "holgura_diente / 1 mm", "", "Tooth clearance, unitless"),
-    ("c_baja", "sqrt(0.445 * 0.445 - 0.4 * 0.4)", "", "GT2 profile"),
+CALCULATED = [
+    ("c_r", "teeth / PI - 0.254", "", "Outside radius, unitless"),
+    ("c_h", "tooth_clearance / 1 mm", "", "Tooth clearance, unitless"),
+    ("c_drop", "sqrt(0.445 * 0.445 - 0.4 * 0.4)", "", "GT2 profile"),
     ("c_d", "sqrt(c_r * c_r + 0.16)", "", "GT2 profile"),
     ("c_s", "((c_r - 0.15) * (c_r - 0.15) - (1.15 + c_h) * (1.15 + c_h) + c_d * c_d) / (2 * c_d)", "", "GT2 profile"),
     ("c_t", "sqrt((c_r - 0.15) * (c_r - 0.15) - c_s * c_s)", "", "GT2 profile"),
@@ -31,254 +29,254 @@ CALCULADOS = [
     ("c_kx", "((c_fx + 0.4) * (1 + c_h) / (1.15 + c_h) - 0.4) * 1 mm", "mm", "Flank start, x"),
     ("c_ky", "(c_r + (c_fy - c_r) * (1 + c_h) / (1.15 + c_h)) * 1 mm", "mm", "Flank start, y"),
     ("c_jx", "(0.4 / 0.445 * (1 + c_h) - 0.4) * 1 mm", "mm", "Flank end, x"),
-    ("c_jy", "(c_r - c_baja / 0.445 * (1 + c_h)) * 1 mm", "mm", "Flank end, y"),
+    ("c_jy", "(c_r - c_drop / 0.445 * (1 + c_h)) * 1 mm", "mm", "Flank end, y"),
     ("c_ytop", "(c_r + 1) * 1 mm", "mm", "Top of the cut"),
-    ("c_rflanco", "(1 + c_h) * 1 mm", "mm", "Flank radius"),
-    ("c_rfondo", "(0.555 + c_h) * 1 mm", "mm", "Root radius"),
-    ("c_r_ext", "c_r * 1 mm", "mm", "Radius over the teeth"),
-    ("c_agujero", "(eje_d + holgura_eje) / 2", "mm", "Bore radius"),
-    ("c_r_guia", "c_r_ext + 0.6 mm", "mm", "Guide radius of the flanges"),
-    ("c_r_brida", "c_r_ext + 1.8 mm", "mm", "Lower flange radius"),
-    ("c_r_cubo", "c_agujero + pared_cubo", "mm", "Hub radius"),
-    ("c_r_alta", "max(c_r_brida; c_r_cubo + 0.5 mm)", "mm", "Upper flange radius"),
-    ("c_z_baja", "1.6 mm", "mm", "Start of the teeth"),
-    ("c_z_alta", "c_z_baja + ancho_correa + 1 mm", "mm", "End of the teeth"),
-    ("c_z_cono", "c_z_alta + c_r_alta - c_r_guia", "mm", "End of the flange cone"),
-    ("c_z_cubo", "c_z_cono + 1 mm", "mm", "Start of the hub"),
-    ("c_z_fin", "c_z_cubo + cubo_h", "mm", "Total height"),
-    ("control_pared", "c_r_ext - 0.75 mm - holgura_diente - c_agujero", "mm",
+    ("c_r_flank", "(1 + c_h) * 1 mm", "mm", "Flank radius"),
+    ("c_r_root", "(0.555 + c_h) * 1 mm", "mm", "Root radius"),
+    ("c_r_out", "c_r * 1 mm", "mm", "Radius over the teeth"),
+    ("c_bore", "(shaft_d + shaft_clearance) / 2", "mm", "Bore radius"),
+    ("c_r_guide", "c_r_out + 0.6 mm", "mm", "Guide radius of the flanges"),
+    ("c_r_flange", "c_r_out + 1.8 mm", "mm", "Lower flange radius"),
+    ("c_r_hub", "c_bore + hub_wall", "mm", "Hub radius"),
+    ("c_r_upper", "max(c_r_flange; c_r_hub + 0.5 mm)", "mm", "Upper flange radius"),
+    ("c_z_bottom", "1.6 mm", "mm", "Start of the teeth"),
+    ("c_z_top", "c_z_bottom + belt_width + 1 mm", "mm", "End of the teeth"),
+    ("c_z_cone", "c_z_top + c_r_upper - c_r_guide", "mm", "End of the flange cone"),
+    ("c_z_hub", "c_z_cone + 1 mm", "mm", "Start of the hub"),
+    ("c_z_end", "c_z_hub + hub_height", "mm", "Total height"),
+    ("wall_check", "c_r_out - 0.75 mm - tooth_clearance - c_bore", "mm",
      "Wall under the teeth: must be 1 mm or more"),
 ]
 
 
-def calcular(entradas):
-    """Evaluate CALCULADOS in Python (in mm), so each sketch is drawn at its final size."""
-    v = dict(entradas)
-    for nombre, expresion, _, _ in CALCULADOS:
-        v[nombre] = evaluar(expresion, v)
+def calculate(inputs):
+    """Evaluate CALCULATED in Python (in mm), so each sketch is drawn at its final size."""
+    v = dict(inputs)
+    for name, expr, _, _ in CALCULATED:
+        v[name] = evaluate(expr, v)
     return v
 
 
-def evaluar(expresion, v):
-    texto = re.sub(r"(\d)\s*mm\b", r"\1", expresion).replace(";", ",")
-    return eval(texto, {"__builtins__": {}}, {**v, "PI": math.pi, "sqrt": math.sqrt, "max": max})
+def evaluate(expr, v):
+    text = re.sub(r"(\d)\s*mm\b", r"\1", expr).replace(";", ",")
+    return eval(text, {"__builtins__": {}}, {**v, "PI": math.pi, "sqrt": math.sqrt, "max": max})
 
 
 def cm(x):
     return x / 10.0  # the Fusion API works in cm
 
 
-class Croquis:
+class SketchBuilder:
     """Sketch whose points are dimensioned to the origin with expressions."""
 
-    def __init__(self, comp, plano, nombre, v):
-        self.sk = comp.sketches.add(plano)
-        self.sk.name = nombre
+    def __init__(self, comp, plane, name, v):
+        self.sk = comp.sketches.add(plane)
+        self.sk.name = name
         self.v = v
 
-    def espacio(self, x, y, z):
+    def to_sketch(self, x, y, z):
         return self.sk.modelToSketchSpace(adsk.core.Point3D.create(cm(x), cm(y), cm(z)))
 
-    def punto(self, modelo, expresiones):
-        """modelo: (x, y, z) in mm. expresiones: the dimension that places it on each axis (None = 0)."""
-        p = self.sk.sketchPoints.add(self.espacio(*modelo))
-        self.ubicar(p, expresiones)
+    def point(self, model, exprs):
+        """model: (x, y, z) in mm. exprs: the dimension that places it on each axis (None = 0)."""
+        p = self.sk.sketchPoints.add(self.to_sketch(*model))
+        self.locate(p, exprs)
         return p
 
-    def ubicar(self, p, expresiones):
-        origen, sk = self.sk.originPoint, self.sk
-        cero = self.espacio(0, 0, 0)
-        fijos = set()
-        for eje, expresion in enumerate(expresiones):
-            if expresion is None:
+    def locate(self, p, exprs):
+        origin, sk = self.sk.originPoint, self.sk
+        zero = self.to_sketch(0, 0, 0)
+        fixed = set()
+        for axis, expr in enumerate(exprs):
+            if expr is None:
                 continue
-            unidad = [0, 0, 0]
-            unidad[eje] = 10
-            u = self.espacio(*unidad)
-            horizontal = abs(u.x - cero.x) > abs(u.y - cero.y)
-            fijos.add(horizontal)
-            tipo = adsk.fusion.DimensionOrientations
-            orientacion = tipo.HorizontalDimensionOrientation if horizontal else tipo.VerticalDimensionOrientation
+            unit = [0, 0, 0]
+            unit[axis] = 10
+            u = self.to_sketch(*unit)
+            horizontal = abs(u.x - zero.x) > abs(u.y - zero.y)
+            fixed.add(horizontal)
+            kinds = adsk.fusion.DimensionOrientations
+            orientation = kinds.HorizontalDimensionOrientation if horizontal else kinds.VerticalDimensionOrientation
             g = p.geometry
-            texto = adsk.core.Point3D.create(g.x / 2 + 0.1, g.y / 2 + 0.1, 0)
-            cota = sk.sketchDimensions.addDistanceDimension(origen, p, orientacion, texto)
-            cota.parameter.expression = expresion
-        if True not in fijos:      # no horizontal dimension: vertically aligned with the origin
-            sk.geometricConstraints.addVerticalPoints(origen, p)
-        if False not in fijos:     # no vertical dimension: horizontally aligned with the origin
-            sk.geometricConstraints.addHorizontalPoints(origen, p)
+            text = adsk.core.Point3D.create(g.x / 2 + 0.1, g.y / 2 + 0.1, 0)
+            dimension = sk.sketchDimensions.addDistanceDimension(origin, p, orientation, text)
+            dimension.parameter.expression = expr
+        if True not in fixed:      # no horizontal dimension: vertically aligned with the origin
+            sk.geometricConstraints.addVerticalPoints(origin, p)
+        if False not in fixed:     # no vertical dimension: horizontally aligned with the origin
+            sk.geometricConstraints.addHorizontalPoints(origin, p)
 
-    def linea(self, a, b):
+    def line(self, a, b):
         return self.sk.sketchCurves.sketchLines.addByTwoPoints(a, b)
 
-    def arco(self, a, medio, b, expresion):
-        arco = self.sk.sketchCurves.sketchArcs.addByThreePoints(a, self.espacio(*medio), b)
-        g = self.espacio(*medio)
-        cota = self.sk.sketchDimensions.addRadialDimension(
-            arco, adsk.core.Point3D.create(g.x + 0.05, g.y + 0.05, 0))
-        cota.parameter.expression = expresion
-        return arco
+    def arc(self, a, mid, b, expr):
+        arc = self.sk.sketchCurves.sketchArcs.addByThreePoints(a, self.to_sketch(*mid), b)
+        g = self.to_sketch(*mid)
+        dimension = self.sk.sketchDimensions.addRadialDimension(
+            arc, adsk.core.Point3D.create(g.x + 0.05, g.y + 0.05, 0))
+        dimension.parameter.expression = expr
+        return arc
 
 
-def punto_medio(p, q, centro, radio):
-    mx, my = (p[0] + q[0]) / 2 - centro[0], (p[1] + q[1]) / 2 - centro[1]
-    k = radio / math.hypot(mx, my)
-    return centro[0] + mx * k, centro[1] + my * k
+def arc_mid(p, q, center, radius):
+    mx, my = (p[0] + q[0]) / 2 - center[0], (p[1] + q[1]) / 2 - center[1]
+    k = radius / math.hypot(mx, my)
+    return center[0] + mx * k, center[1] + my * k
 
 
-def perfil_cuerpo(comp, v):
+def body_profile(comp, v):
     """Half section of the pulley, on the XZ plane."""
     vertices = [
-        ("c_agujero + 0.4 mm", None),
-        ("c_r_brida - 0.3 mm", None),
-        ("c_r_brida", "0.3 mm"),
-        ("c_r_brida", "1 mm"),
-        ("c_r_guia", "c_z_baja"),
-        ("c_r_ext", "c_z_baja"),
-        ("c_r_ext", "c_z_alta"),
-        ("c_r_guia", "c_z_alta"),
-        ("c_r_alta", "c_z_cono"),
-        ("c_r_alta", "c_z_cubo"),
-        ("c_r_cubo", "c_z_cubo"),
-        ("c_r_cubo", "c_z_fin"),
-        ("c_agujero + 0.4 mm", "c_z_fin"),
-        ("c_agujero", "c_z_fin - 0.4 mm"),
-        ("c_agujero", "0.4 mm"),
+        ("c_bore + 0.4 mm", None),
+        ("c_r_flange - 0.3 mm", None),
+        ("c_r_flange", "0.3 mm"),
+        ("c_r_flange", "1 mm"),
+        ("c_r_guide", "c_z_bottom"),
+        ("c_r_out", "c_z_bottom"),
+        ("c_r_out", "c_z_top"),
+        ("c_r_guide", "c_z_top"),
+        ("c_r_upper", "c_z_cone"),
+        ("c_r_upper", "c_z_hub"),
+        ("c_r_hub", "c_z_hub"),
+        ("c_r_hub", "c_z_end"),
+        ("c_bore + 0.4 mm", "c_z_end"),
+        ("c_bore", "c_z_end - 0.4 mm"),
+        ("c_bore", "0.4 mm"),
     ]
-    c = Croquis(comp, comp.xZConstructionPlane, "Half section", v)
-    puntos = [c.punto((evaluar(r, v), 0, evaluar(z, v) if z else 0), (r, None, z)) for r, z in vertices]
-    for i, p in enumerate(puntos):
-        c.linea(p, puntos[(i + 1) % len(puntos)])
+    c = SketchBuilder(comp, comp.xZConstructionPlane, "Half section", v)
+    points = [c.point((evaluate(r, v), 0, evaluate(z, v) if z else 0), (r, None, z)) for r, z in vertices]
+    for i, p in enumerate(points):
+        c.line(p, points[(i + 1) % len(points)])
     return c.sk
 
 
-def perfil_hueco(comp, plano, v):
+def groove_profile(comp, plane, v):
     """One GT2 groove: three arcs and the two rounded tips."""
-    c = Croquis(comp, plano, "GT2 groove", v)
-    z = v["c_z_baja"]
+    c = SketchBuilder(comp, plane, "GT2 groove", v)
+    z = v["c_z_bottom"]
     r, h = v["c_r"], v["c_h"]
 
-    def par(nx, ny):
+    def pair(nx, ny):
         x, y = v[nx], v[ny]
-        return (c.punto((x, y, z), (nx, ny, None)), c.punto((-x, y, z), (nx, ny, None)), (x, y))
+        return (c.point((x, y, z), (nx, ny, None)), c.point((-x, y, z), (nx, ny, None)), (x, y))
 
-    top_d, top_i, _ = par("c_tx", "c_ytop")
-    t_d, t_i, t = par("c_tx", "c_ty")
-    k_d, k_i, k = par("c_kx", "c_ky")
-    j_d, j_i, j = par("c_jx", "c_jy")
-    m_red = punto_medio(t, k, (v["c_fx"], v["c_fy"]), 0.15)
-    m_fla = punto_medio(k, j, (-0.4, r), 1 + h)
+    top_right, top_left, _ = pair("c_tx", "c_ytop")
+    t_right, t_left, t = pair("c_tx", "c_ty")
+    k_right, k_left, k = pair("c_kx", "c_ky")
+    j_right, j_left, j = pair("c_jx", "c_jy")
+    m_round = arc_mid(t, k, (v["c_fx"], v["c_fy"]), 0.15)
+    m_flank = arc_mid(k, j, (-0.4, r), 1 + h)
 
-    c.linea(top_d, t_d)
-    c.arco(t_d, (m_red[0], m_red[1], z), k_d, "0.15 mm")
-    c.arco(k_d, (m_fla[0], m_fla[1], z), j_d, "c_rflanco")
-    c.arco(j_d, (0, r - 0.75 - h, z), j_i, "c_rfondo")
-    c.arco(j_i, (-m_fla[0], m_fla[1], z), k_i, "c_rflanco")
-    c.arco(k_i, (-m_red[0], m_red[1], z), t_i, "0.15 mm")
-    c.linea(t_i, top_i)
-    c.linea(top_i, top_d)
+    c.line(top_right, t_right)
+    c.arc(t_right, (m_round[0], m_round[1], z), k_right, "0.15 mm")
+    c.arc(k_right, (m_flank[0], m_flank[1], z), j_right, "c_r_flank")
+    c.arc(j_right, (0, r - 0.75 - h, z), j_left, "c_r_root")
+    c.arc(j_left, (-m_flank[0], m_flank[1], z), k_left, "c_r_flank")
+    c.arc(k_left, (-m_round[0], m_round[1], z), t_left, "0.15 mm")
+    c.line(t_left, top_left)
+    c.line(top_left, top_right)
     return c.sk
 
 
-def cortar(comp, perfil, distancia, cuerpo, nombre):
-    extrusiones = comp.features.extrudeFeatures
-    entrada = extrusiones.createInput(perfil, adsk.fusion.FeatureOperations.CutFeatureOperation)
-    entrada.setDistanceExtent(False, adsk.core.ValueInput.createByString(distancia))
-    entrada.participantBodies = [cuerpo]
-    corte = extrusiones.add(entrada)
-    corte.name = nombre
-    return corte
+def cut(comp, profile, distance, body, name):
+    extrudes = comp.features.extrudeFeatures
+    feature_input = extrudes.createInput(profile, adsk.fusion.FeatureOperations.CutFeatureOperation)
+    feature_input.setDistanceExtent(False, adsk.core.ValueInput.createByString(distance))
+    feature_input.participantBodies = [body]
+    cut_feature = extrudes.add(feature_input)
+    cut_feature.name = name
+    return cut_feature
 
 
-def crear(app, entradas):
-    v = calcular(entradas)
+def create_pulley(app, inputs):
+    v = calculate(inputs)
     app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
-    diseno = adsk.fusion.Design.cast(app.activeProduct)
-    diseno.designType = adsk.fusion.DesignTypes.ParametricDesignType
-    comp = diseno.rootComponent
-    texto = adsk.core.ValueInput.createByString
+    design = adsk.fusion.Design.cast(app.activeProduct)
+    design.designType = adsk.fusion.DesignTypes.ParametricDesignType
+    comp = design.rootComponent
+    text = adsk.core.ValueInput.createByString
 
-    comentarios = {
-        "dientes": ("", "Number of teeth (16 to 1000)"),
-        "eje_d": ("mm", "Shaft diameter (maximum: 0.637 x teeth - 4.3)"),
-        "ancho_correa": ("mm", "Belt width"),
-        "cubo_h": ("mm", "Hub height (5 mm or more)"),
-        "pared_cubo": ("mm", "Hub wall, M3 thread length (4 mm or more)"),
-        "holgura_eje": ("mm", "Shaft clearance (0 for machining)"),
-        "holgura_diente": ("mm", "Tooth clearance (0 for machining)"),
+    comments = {
+        "teeth": ("", "Number of teeth (16 to 1000)"),
+        "shaft_d": ("mm", "Shaft diameter (maximum: 0.637 x teeth - 4.3)"),
+        "belt_width": ("mm", "Belt width"),
+        "hub_height": ("mm", "Hub height (5 mm or more)"),
+        "hub_wall": ("mm", "Hub wall, M3 thread length (4 mm or more)"),
+        "shaft_clearance": ("mm", "Shaft clearance (0 for machining)"),
+        "tooth_clearance": ("mm", "Tooth clearance (0 for machining)"),
     }
-    for nombre, (unidad, comentario) in comentarios.items():
-        diseno.userParameters.add(nombre, texto(f"{entradas[nombre]:g} {unidad}".strip()), unidad, comentario)
-    for nombre, expresion, unidad, comentario in CALCULADOS:
-        diseno.userParameters.add(nombre, texto(expresion), unidad, comentario)
+    for name, (unit, comment) in comments.items():
+        design.userParameters.add(name, text(f"{inputs[name]:g} {unit}".strip()), unit, comment)
+    for name, expr, unit, comment in CALCULATED:
+        design.userParameters.add(name, text(expr), unit, comment)
 
     # 1. Revolved body with flanges, hub, bore and chamfers
-    seccion = perfil_cuerpo(comp, v)
-    giros = comp.features.revolveFeatures
-    entrada = giros.createInput(seccion.profiles.item(0), comp.zConstructionAxis,
+    section = body_profile(comp, v)
+    revolves = comp.features.revolveFeatures
+    feature_input = revolves.createInput(section.profiles.item(0), comp.zConstructionAxis,
                                 adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
-    entrada.setAngleExtent(False, texto("360 deg"))
-    giro = giros.add(entrada)
-    giro.name = "Pulley body"
-    cuerpo = giro.bodies.item(0)
-    cuerpo.name = "GT2 pulley"
+    feature_input.setAngleExtent(False, text("360 deg"))
+    revolve = revolves.add(feature_input)
+    revolve.name = "Pulley body"
+    body = revolve.bodies.item(0)
+    body.name = "GT2 pulley"
 
     # 2. Two M3 set screws at 90 degrees, from the axis outward
-    for plano, nombre in ((comp.yZConstructionPlane, "Set screw A"), (comp.xZConstructionPlane, "Set screw B")):
-        c = Croquis(comp, plano, nombre, v)
-        z = v["c_z_fin"] - v["cubo_h"] / 2
-        circulo = c.sk.sketchCurves.sketchCircles.addByCenterRadius(c.espacio(0, 0, z), cm(1.25))
-        c.ubicar(circulo.centerSketchPoint, (None, None, "c_z_fin - cubo_h / 2"))
-        g = circulo.centerSketchPoint.geometry
-        cota = c.sk.sketchDimensions.addDiameterDimension(
-            circulo, adsk.core.Point3D.create(g.x + 0.2, g.y + 0.2, 0))
-        cota.parameter.expression = "2.5 mm"
-        cortar(comp, c.sk.profiles.item(0), "c_r_cubo + 1 mm", cuerpo, nombre)
+    for plane, name in ((comp.yZConstructionPlane, "Set screw A"), (comp.xZConstructionPlane, "Set screw B")):
+        c = SketchBuilder(comp, plane, name, v)
+        z = v["c_z_end"] - v["hub_height"] / 2
+        circle = c.sk.sketchCurves.sketchCircles.addByCenterRadius(c.to_sketch(0, 0, z), cm(1.25))
+        c.locate(circle.centerSketchPoint, (None, None, "c_z_end - hub_height / 2"))
+        g = circle.centerSketchPoint.geometry
+        dimension = c.sk.sketchDimensions.addDiameterDimension(
+            circle, adsk.core.Point3D.create(g.x + 0.2, g.y + 0.2, 0))
+        dimension.parameter.expression = "2.5 mm"
+        cut(comp, c.sk.profiles.item(0), "c_r_hub + 1 mm", body, name)
 
     # 3. One tooth groove between the flanges, repeated by the number of teeth
-    planos = comp.constructionPlanes
-    entrada = planos.createInput()
-    entrada.setByOffset(comp.xYConstructionPlane, texto("c_z_baja"))
-    plano = planos.add(entrada)
-    plano.name = "Start of the teeth"
-    hueco = perfil_hueco(comp, plano, v)
-    corte = cortar(comp, hueco.profiles.item(0), "c_z_alta - c_z_baja", cuerpo, "GT2 groove")
+    planes = comp.constructionPlanes
+    feature_input = planes.createInput()
+    feature_input.setByOffset(comp.xYConstructionPlane, text("c_z_bottom"))
+    plane = planes.add(feature_input)
+    plane.name = "Start of the teeth"
+    groove = groove_profile(comp, plane, v)
+    cut_feature = cut(comp, groove.profiles.item(0), "c_z_top - c_z_bottom", body, "GT2 groove")
 
-    elementos = adsk.core.ObjectCollection.create()
-    elementos.add(corte)
-    patrones = comp.features.circularPatternFeatures
-    entrada = patrones.createInput(elementos, comp.zConstructionAxis)
-    entrada.quantity = texto("dientes")
-    entrada.totalAngle = texto("360 deg")
-    entrada.isSymmetric = False
-    entrada.patternComputeOption = adsk.fusion.PatternComputeOptions.IdenticalPatternCompute
-    patrones.add(entrada).name = "Teeth"
+    items_to_repeat = adsk.core.ObjectCollection.create()
+    items_to_repeat.add(cut_feature)
+    patterns = comp.features.circularPatternFeatures
+    feature_input = patterns.createInput(items_to_repeat, comp.zConstructionAxis)
+    feature_input.quantity = text("teeth")
+    feature_input.totalAngle = text("360 deg")
+    feature_input.isSymmetric = False
+    feature_input.patternComputeOption = adsk.fusion.PatternComputeOptions.IdenticalPatternCompute
+    patterns.add(feature_input).name = "Teeth"
     app.activeViewport.fit()
 
 
-def pedir_medidas(ui):
-    valor = "20; 5; 6"
+def ask_sizes(ui):
+    value = "20; 5; 6"
     while True:
-        valor, cancelado = ui.inputBox(
-            "Teeth; shaft diameter (mm); belt width (mm)", "GT2 pulley", valor)
-        if cancelado:
+        value, cancelled = ui.inputBox(
+            "Teeth; shaft diameter (mm); belt width (mm)", "GT2 pulley", value)
+        if cancelled:
             return None
         try:
-            partes = [float(x.strip().replace(",", ".")) for x in valor.split(";")]
-            dientes, eje, ancho = partes
+            fields = [float(x.strip().replace(",", ".")) for x in value.split(";")]
+            teeth, shaft, belt_width = fields
         except ValueError:
             ui.messageBox("Enter three numbers separated by semicolons, for example: 20; 5; 6")
             continue
-        if dientes != int(dientes) or not 16 <= dientes <= 1000 or eje <= 0 or ancho <= 0:
+        if teeth != int(teeth) or not 16 <= teeth <= 1000 or shaft <= 0 or belt_width <= 0:
             ui.messageBox("Teeth must be a whole number from 16 to 1000, and shaft and width must be greater than 0.")
             continue
-        entradas = {"dientes": int(dientes), "eje_d": eje, "ancho_correa": ancho, "cubo_h": 7.0,
-                    "pared_cubo": 5.5, "holgura_eje": 0.15, "holgura_diente": 0.05}
-        falta = 1 - calcular(entradas)["control_pared"]
-        if falta > 1e-9:
-            ui.messageBox(f"With {int(dientes)} teeth the shaft can be up to {eje - 2 * falta:.2f} mm.")
+        inputs = {"teeth": int(teeth), "shaft_d": shaft, "belt_width": belt_width, "hub_height": 7.0,
+                    "hub_wall": 5.5, "shaft_clearance": 0.15, "tooth_clearance": 0.05}
+        shortfall = 1 - calculate(inputs)["wall_check"]
+        if shortfall > 1e-9:
+            ui.messageBox(f"With {int(teeth)} teeth the shaft can be up to {shaft - 2 * shortfall:.2f} mm.")
             continue
-        return entradas
+        return inputs
 
 
 def run(context):
@@ -286,11 +284,11 @@ def run(context):
     try:
         app = adsk.core.Application.get()
         ui = app.userInterface
-        entradas = pedir_medidas(ui)
-        if entradas:
-            crear(app, entradas)
+        inputs = ask_sizes(ui)
+        if inputs:
+            create_pulley(app, inputs)
             ui.messageBox("Pulley created. To change it: Modify > Change Parameters.\n"
-                          "Make sure control_pared is 1 mm or more.")
+                          "Make sure wall_check is 1 mm or more.")
     except Exception:
         if ui:
             ui.messageBox("Could not create the pulley:\n" + traceback.format_exc())

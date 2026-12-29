@@ -11,7 +11,7 @@ Hay dos versiones con los mismos parámetros:
 | **Python (CadQuery)** | `polea_gt2.py` | Generar archivos STEP desde la terminal, de a uno o en lote |
 | **Autodesk Fusion** | `PoleaGT2/` | Crear un modelo editable con la tabla de parámetros de Fusion |
 
-> La ayuda y los mensajes de los scripts están en inglés.
+> La ayuda y los mensajes de los scripts están en inglés, igual que los nombres de las opciones y los parámetros.
 
 ## Características
 
@@ -36,16 +36,16 @@ pip install cadquery
 python polea_gt2.py
 
 # Medidas propias
-python polea_gt2.py --dientes 100 --eje 12 --ancho 9
+python polea_gt2.py --teeth 100 --shaft 12 --belt-width 9
 
 # Varias medidas: genera un STEP por cada combinación
-python polea_gt2.py --dientes 20 40 60 --eje 5 8 --carpeta salida
+python polea_gt2.py --teeth 20 40 60 --shaft 5 8 --output-dir salida
 
 # Medidas exactas, sin holguras, para mecanizar
-python polea_gt2.py --dientes 40 --eje 8 --holgura-eje 0 --holgura-diente 0
+python polea_gt2.py --teeth 40 --shaft 8 --shaft-clearance 0 --tooth-clearance 0
 ```
 
-Los archivos se guardan con nombres como `polea-gt2-20d-eje5-ancho6.step`.
+Los archivos se guardan con nombres como `pulley-gt2-20t-shaft5-belt6.step`.
 
 ### Opciones
 
@@ -53,21 +53,21 @@ Todas las medidas están en milímetros.
 
 | Opción | Por defecto | Descripción |
 |---|---|---|
-| `--dientes` | `20` | Número de dientes, de 16 a 1000. Acepta varios valores |
-| `--eje` | `5` | Diámetro del eje. Acepta varios valores |
-| `--ancho` | `6` | Ancho de la correa. Acepta varios valores |
-| `--cubo-alto` | `7` | Altura del cubo (mínimo 5) |
-| `--cubo-pared` | `5.5` | Pared del cubo, que es el largo de rosca de los prisioneros (mínimo 4) |
-| `--holgura-eje` | `0.15` | Se suma al diámetro del eje (0 a 0.4) |
-| `--holgura-diente` | `0.05` | Se suma a cada lado del hueco del diente (0 a 0.15) |
-| `--carpeta` | actual | Carpeta donde se guardan los STEP |
+| `--teeth` | `20` | Número de dientes, de 16 a 1000. Acepta varios valores |
+| `--shaft` | `5` | Diámetro del eje. Acepta varios valores |
+| `--belt-width` | `6` | Ancho de la correa. Acepta varios valores |
+| `--hub-height` | `7` | Altura del cubo (mínimo 5) |
+| `--hub-wall` | `5.5` | Pared del cubo, que es el largo de rosca de los prisioneros (mínimo 4) |
+| `--shaft-clearance` | `0.15` | Se suma al diámetro del eje (0 a 0.4) |
+| `--tooth-clearance` | `0.05` | Se suma a cada lado del hueco del diente (0 a 0.15) |
+| `--output-dir` | actual | Carpeta donde se guardan los STEP |
 
 ### Uso desde otro script
 
 ```python
-from polea_gt2 import polea
+from polea_gt2 import pulley
 
-pieza = polea(dientes=60, eje=8, ancho=9)
+pieza = pulley(teeth=60, shaft=8, belt_width=9)
 pieza.exportStep("mi-polea.step")
 ```
 
@@ -81,9 +81,9 @@ pieza.exportStep("mi-polea.step")
 4. Escribí dientes, eje y ancho separados por punto y coma, por ejemplo `20; 5; 6`.
 5. Para modificar la polea, usá **Modify > Change Parameters**.
 
-Parámetros editables: `dientes`, `eje_d`, `ancho_correa`, `cubo_h`, `pared_cubo`, `holgura_eje` y `holgura_diente`. Los que empiezan con `c_` son fórmulas internas y no hay que editarlos.
+Parámetros editables: `teeth` (dientes), `shaft_d` (diámetro del eje), `belt_width` (ancho de la correa), `hub_height` (altura del cubo), `hub_wall` (pared del cubo), `shaft_clearance` (holgura del eje) y `tooth_clearance` (holgura del diente). Los que empiezan con `c_` son fórmulas internas y no hay que editarlos.
 
-El límite del eje solo se controla al crear la polea. Si después cambiás los parámetros, comprobá que `control_pared` sea de 1 mm o más.
+El límite del eje solo se controla al crear la polea. Si después cambiás los parámetros, comprobá que `wall_check` sea de 1 mm o más.
 
 ## Diámetro máximo del eje
 
