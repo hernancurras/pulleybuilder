@@ -71,7 +71,7 @@ part.exportStep("my-pulley.step")
 
 ## Fusion version
 
-When it finishes, the script briefly changes the sizes, checks that the model follows and reports anything that did not (up to 200 teeth).
+Tested in Autodesk Fusion, including several pulleys in one design. When it finishes, the script briefly changes the sizes, checks that the model follows and reports anything that did not (up to 200 teeth).
 
 1. Download the whole `PoleaGT2` folder and keep its name unchanged.
 2. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins**.

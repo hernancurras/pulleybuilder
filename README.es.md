@@ -73,7 +73,7 @@ pieza.exportStep("mi-polea.step")
 
 ## Versión Fusion
 
-Al terminar, el script cambia un momento las medidas, comprueba que el modelo las siga y avisa si algo no respondió (hasta 200 dientes).
+Probado en Autodesk Fusion, también con varias poleas en un mismo diseño. Al terminar, el script cambia un momento las medidas, comprueba que el modelo las siga y avisa si algo no respondió (hasta 200 dientes).
 
 1. Descargá la carpeta `PoleaGT2` completa, sin cambiarle el nombre.
 2. En Fusion, abrí **Utilities > Add-Ins > Scripts and Add-Ins**.
