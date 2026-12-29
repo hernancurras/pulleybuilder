@@ -9,7 +9,7 @@ There are two versions with the same parameters:
 | Version | File | Use it to |
 |---|---|---|
 | **Python (CadQuery)** | `polea_gt2.py` | Generate STEP files from the terminal, one at a time or in batches |
-| **Autodesk Fusion** | `PoleaGT2/` | Create an editable model driven by Fusion's parameter table |
+| **Autodesk Fusion** | `PoleaGT2/` | Add one or more editable pulleys to a design, each driven by Fusion's parameter table |
 
 ## Features
 
@@ -76,8 +76,21 @@ When it finishes, the script briefly changes the sizes, checks that the model fo
 1. Download the whole `PoleaGT2` folder and keep its name unchanged.
 2. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins**.
 3. Click **+**, select the folder, then click **Run**.
-4. Enter teeth, shaft diameter and belt width separated by semicolons, for example `20; 5; 6`.
-5. To modify the pulley, use **Modify > Change Parameters**.
+4. Open the design that will hold the pulley. If none is open, the script creates one.
+5. Run the script and enter teeth, shaft diameter and belt width separated by semicolons, for example `20; 5; 6`.
+6. Run it again to add more pulleys. Each one is placed next to what is already in the design.
+7. To modify a pulley, use **Modify > Change Parameters**.
+
+### Several pulleys in one design
+
+Each pulley is a component (`Pulley p1`, `Pulley p2`...) with one body, named after its teeth, such as `GT2 Pulley 20T`. Its parameters start with its short name, so `p1_teeth` and `p2_teeth` are independent. To keep a size equal in two pulleys, type one parameter into the other: for example, set `p2_belt_width` to `p1_belt_width`.
+
+- The body keeps the name it was created with. If you change the number of teeth later, rename it by hand.
+- Use a hybrid or assembly design. Part designs do not accept components, so there the pulleys are added as separate bodies, without joints.
+
+### Parameters
+
+Each name has the pulley's prefix in front, as in `p1_teeth`.
 
 | Parameter | Description |
 |---|---|
@@ -89,7 +102,7 @@ When it finishes, the script briefly changes the sizes, checks that the model fo
 | `shaft_clearance` | Shaft clearance |
 | `tooth_clearance` | Tooth clearance |
 
-Parameters starting with `c_` are internal formulas and should not be edited.
+Parameters with `_c_` in their name, such as `p1_c_bore`, are internal formulas and should not be edited.
 
 The shaft limit is only checked when the pulley is created. If you change the parameters later, make sure `wall_check` (the wall under the teeth) is 1 mm or more.
 

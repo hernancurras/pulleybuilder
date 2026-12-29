@@ -9,7 +9,7 @@ Hay dos versiones con los mismos parámetros:
 | Versión | Archivo | Para qué sirve |
 |---|---|---|
 | **Python (CadQuery)** | `polea_gt2.py` | Generar archivos STEP desde la terminal, de a uno o en lote |
-| **Autodesk Fusion** | `PoleaGT2/` | Crear un modelo editable con la tabla de parámetros de Fusion |
+| **Autodesk Fusion** | `PoleaGT2/` | Agregar una o más poleas editables a un diseño, cada una con sus parámetros de Fusion |
 
 > La ayuda y los mensajes de los scripts están en inglés, igual que los nombres de las opciones y los parámetros.
 
@@ -78,10 +78,23 @@ Al terminar, el script cambia un momento las medidas, comprueba que el modelo la
 1. Descargá la carpeta `PoleaGT2` completa, sin cambiarle el nombre.
 2. En Fusion, abrí **Utilities > Add-Ins > Scripts and Add-Ins**.
 3. Tocá **+**, elegí la carpeta y después **Run**.
-4. Escribí dientes, eje y ancho separados por punto y coma, por ejemplo `20; 5; 6`.
-5. Para modificar la polea, usá **Modify > Change Parameters**.
+4. Abrí el diseño donde va la polea. Si no hay ninguno abierto, el script crea uno.
+5. Ejecutá el script y escribí dientes, eje y ancho separados por punto y coma, por ejemplo `20; 5; 6`.
+6. Ejecutalo de nuevo para agregar más poleas. Cada una queda al lado de lo que ya hay en el diseño.
+7. Para modificar una polea, usá **Modify > Change Parameters**.
 
-Parámetros editables: `teeth` (dientes), `shaft_d` (diámetro del eje), `belt_width` (ancho de la correa), `hub_height` (altura del cubo), `hub_wall` (pared del cubo), `shaft_clearance` (holgura del eje) y `tooth_clearance` (holgura del diente). Los que empiezan con `c_` son fórmulas internas y no hay que editarlos.
+### Varias poleas en un diseño
+
+Cada polea es un componente (`Pulley p1`, `Pulley p2`...) con un solo cuerpo, que lleva el nombre según sus dientes, como `GT2 Pulley 20T`. Sus parámetros empiezan con su nombre corto, así que `p1_teeth` y `p2_teeth` son independientes. Para que dos poleas compartan una medida, escribí un parámetro dentro del otro: por ejemplo, poné `p1_belt_width` como valor de `p2_belt_width`.
+
+- El cuerpo conserva el nombre con el que se creó. Si después cambiás los dientes, renombralo a mano.
+- Usá un diseño híbrido o de ensamblaje. Los de tipo Part no admiten componentes, y ahí las poleas se agregan como cuerpos separados, sin uniones.
+
+### Parámetros
+
+Cada nombre lleva adelante el prefijo de la polea, como en `p1_teeth`.
+
+Parámetros editables: `teeth` (dientes), `shaft_d` (diámetro del eje), `belt_width` (ancho de la correa), `hub_height` (altura del cubo), `hub_wall` (pared del cubo), `shaft_clearance` (holgura del eje) y `tooth_clearance` (holgura del diente). Los que tienen `_c_` en el nombre, como `p1_c_bore`, son fórmulas internas y no hay que editarlos.
 
 El límite del eje solo se controla al crear la polea. Si después cambiás los parámetros, comprobá que `wall_check` sea de 1 mm o más.
 
