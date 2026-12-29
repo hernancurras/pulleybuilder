@@ -4,12 +4,32 @@
 
 Generator for timing pulleys that fit GT2 belts with a 2 mm pitch. Set the number of teeth, the shaft diameter and the belt width, and get a solid model ready to export to STEP.
 
+![Five GT2 pulleys side by side, with 16, 20, 36, 60 and 80 teeth](docs/images/pulley-sizes.png)
+
+*16, 20, 36, 60 and 80 teeth, to the same scale.*
+
 There are two versions with the same parameters:
 
 | Version | File | Use it to |
 |---|---|---|
 | **Python (CadQuery)** | `polea_gt2.py` | Generate STEP files from the terminal, one at a time or in batches |
 | **Autodesk Fusion** | `PoleaGT2/` | Add one or more editable pulleys to a design, each driven by Fusion's parameter table |
+
+## Examples
+
+| 20 teeth | 60 teeth |
+|:---:|:---:|
+| <img src="docs/images/pulley-20t.png" width="380" alt="GT2 pulley with 20 teeth and a 5 mm shaft"> | <img src="docs/images/pulley-60t.png" width="380" alt="GT2 pulley with 60 teeth and an 8 mm shaft"> |
+| `--teeth 20 --shaft 5 --belt-width 6` | `--teeth 60 --shaft 8 --belt-width 6` |
+| **Wide belt** | **Large shaft** |
+| <img src="docs/images/pulley-wide-belt.png" width="380" alt="GT2 pulley with 30 teeth for a 15 mm belt"> | <img src="docs/images/pulley-large-bore.png" width="380" alt="GT2 pulley with 60 teeth and a 30 mm shaft, whose hub grows with the bore"> |
+| `--teeth 30 --shaft 8 --belt-width 15` | `--teeth 60 --shaft 30 --belt-width 9` |
+
+## Dimensions
+
+![Section of the pulley with its dimensions, and detail of the GT2 tooth profile](docs/images/pulley-dimensions.png)
+
+Clearances are not shown: by default the bore is 0.15 mm wider than the shaft. All images were generated from models made with `polea_gt2.py`.
 
 ## Features
 
@@ -156,6 +176,8 @@ Have a qualified person review the design before using it in a machine.
 ├── README.es.md
 ├── LICENSE
 ├── polea_gt2.py
+├── docs/
+│   └── images/
 └── PoleaGT2/
     ├── PoleaGT2.manifest
     └── PoleaGT2.py

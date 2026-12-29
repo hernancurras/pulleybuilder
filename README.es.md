@@ -4,6 +4,10 @@
 
 Generador de poleas dentadas para correas GT2 de 2 mm de paso. Definís el número de dientes, el diámetro del eje y el ancho de la correa, y obtenés un modelo sólido listo para exportar a STEP.
 
+![Cinco poleas GT2 en fila, de 16, 20, 36, 60 y 80 dientes](docs/images/pulley-sizes.png)
+
+*16, 20, 36, 60 y 80 dientes, a la misma escala.*
+
 Hay dos versiones con los mismos parámetros:
 
 | Versión | Archivo | Para qué sirve |
@@ -12,6 +16,22 @@ Hay dos versiones con los mismos parámetros:
 | **Autodesk Fusion** | `PoleaGT2/` | Agregar una o más poleas editables a un diseño, cada una con sus parámetros de Fusion |
 
 > La ayuda y los mensajes de los scripts están en inglés, igual que los nombres de las opciones y los parámetros.
+
+## Ejemplos
+
+| 20 dientes | 60 dientes |
+|:---:|:---:|
+| <img src="docs/images/pulley-20t.png" width="380" alt="Polea GT2 de 20 dientes con eje de 5 mm"> | <img src="docs/images/pulley-60t.png" width="380" alt="Polea GT2 de 60 dientes con eje de 8 mm"> |
+| `--teeth 20 --shaft 5 --belt-width 6` | `--teeth 60 --shaft 8 --belt-width 6` |
+| **Correa ancha** | **Eje grande** |
+| <img src="docs/images/pulley-wide-belt.png" width="380" alt="Polea GT2 de 30 dientes para correa de 15 mm"> | <img src="docs/images/pulley-large-bore.png" width="380" alt="Polea GT2 de 60 dientes con eje de 30 mm; el cubo crece con el agujero"> |
+| `--teeth 30 --shaft 8 --belt-width 15` | `--teeth 60 --shaft 30 --belt-width 9` |
+
+## Medidas
+
+![Corte de la polea con sus medidas y detalle del perfil del diente GT2](docs/images/pulley-dimensions.png)
+
+En el dibujo: *shaft* = eje, *hub wall* = pared del cubo, *hub height* = altura del cubo, *belt width* = ancho de la correa, *pitch* = paso y *groove depth* = profundidad del hueco. No incluye las holguras: por defecto, el agujero es 0,15 mm más ancho que el eje. Todas las imágenes se generaron a partir de modelos hechos con `polea_gt2.py`.
 
 ## Características
 
@@ -148,6 +168,8 @@ Hacé revisar el diseño por alguien calificado antes de usarlo en una máquina.
 ├── README.es.md
 ├── LICENSE
 ├── polea_gt2.py
+├── docs/
+│   └── images/
 └── PoleaGT2/
     ├── PoleaGT2.manifest
     └── PoleaGT2.py
